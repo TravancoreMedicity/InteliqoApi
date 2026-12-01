@@ -1,7 +1,51 @@
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 const {
     validateDoctorDuty
 } = require("../../validation/validation_schema");
 const logger = require('../../logger/logger');
+
+// Multer storage for Doctor Leave / Examination QR uploaded files
+const doctorFileStorage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        const sessionId = req.body.sessionId || req.params.sessionId || req.query.sessionId || 'default';
+        const cleanSessionId = String(sessionId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const folderPath = path.join('D:/DocMeliora/Inteliqo/DoctorLeaveFiles', cleanSessionId);
+        if (!fs.existsSync(folderPath)) {
+            fs.mkdirSync(folderPath, { recursive: true });
+        }
+        cb(null, folderPath);
+    },
+    filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname);
+        const base = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const filename = `${base}_${Date.now()}${ext}`;
+        cb(null, filename);
+    }
+});
+
+const uploadDoctorMulter = multer({
+    storage: doctorFileStorage,
+    limits: { fileSize: 20 * 1024 * 1024 }, // 20MB limit
+    fileFilter: (req, file, cb) => {
+        const allowedExt = /jpeg|jpg|png|pdf|doc|docx/;
+        const extname = allowedExt.test(path.extname(file.originalname).toLowerCase());
+        const mimetype = [
+            'image/jpeg',
+            'image/png',
+            'image/jpg',
+            'application/pdf',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ].includes(file.mimetype);
+        if (extname || mimetype) {
+            cb(null, true);
+        } else {
+            cb(new Error('Only Images (JPG, PNG) and Documents (PDF, DOC) are allowed!'));
+        }
+    }
+}).array('files', 10);
 const {
     checkDoctorDutyplan,
     insertDutyplan,
@@ -982,9 +1026,33 @@ module.exports = {
                     message: "No Record Found"
                 });
             }
+
+            // Copy files from file_session_id to leave_slno folder
+            const newSlno = results.insertId;
+            if (newSlno && body.file_session_id) {
+                try {
+                    const cleanSessionId = String(body.file_session_id).replace(/[^a-zA-Z0-9_-]/g, '_');
+                    const srcDir = path.join('D:/DocMeliora/Inteliqo/DoctorLeaveFiles', cleanSessionId);
+                    const targetDir = path.join('D:/DocMeliora/Inteliqo/DoctorLeaveFiles', String(newSlno));
+
+                    if (fs.existsSync(srcDir)) {
+                        if (!fs.existsSync(targetDir)) {
+                            fs.mkdirSync(targetDir, { recursive: true });
+                        }
+                        const files = fs.readdirSync(srcDir);
+                        for (const file of files) {
+                            fs.copyFileSync(path.join(srcDir, file), path.join(targetDir, file));
+                        }
+                    }
+                } catch (copyErr) {
+                    logger.errorLogger(copyErr);
+                }
+            }
+
             return res.status(200).json({
                 success: 1,
-                message: "Request Submitted Successfully"
+                message: "Request Submitted Successfully",
+                insertId: results.insertId
             });
         });
     },
@@ -1634,5 +1702,254 @@ module.exports = {
                 data: results
             });
         });
+    },
+
+    uploadDoctorFiles: (req, res) => {
+        uploadDoctorMulter(req, res, (err) => {
+            if (err instanceof multer.MulterError) {
+                return res.status(200).json({
+                    success: 0,
+                    message: `Upload error: ${err.message}`
+                });
+            } else if (err) {
+                logger.errorLogger(err);
+                return res.status(200).json({
+                    success: 0,
+                    message: err.message
+                });
+            }
+
+            if (!req.files || req.files.length === 0) {
+                return res.status(200).json({
+                    success: 0,
+                    message: "No files selected for upload."
+                });
+            }
+
+            const uploadedFiles = req.files.map((file) => ({
+                originalname: file.originalname,
+                filename: file.filename,
+                size: file.size,
+                mimetype: file.mimetype
+            }));
+
+
+                // Emit socket event
+        req.io.emit("doctorFilesUploaded", {
+            success: 1,
+            message: "Files uploaded successfully",
+            data: uploadedFiles
+        });
+            return res.status(200).json({
+                success: 1,
+                message: "Files uploaded successfully",
+                data: uploadedFiles
+            });
+        });
+    },
+
+    getDoctorUploadedFiles: (req, res) => {
+        const sessionId = req.params.sessionId;
+        const emNo = req.query.em_no;
+        if (!sessionId) {
+            return res.status(200).json({
+                success: 0,
+                message: "Session ID required"
+            });
+        }
+        const cleanSessionId = String(sessionId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const baseStorageDir = 'D:/DocMeliora/Inteliqo/DoctorLeaveFiles';
+        let folderPath = path.join(baseStorageDir, cleanSessionId);
+        let actualSessionId = cleanSessionId;
+
+        // If folder doesn't exist or is empty, try fallback search by em_no if available
+        let folderFiles = [];
+        try {
+            if (fs.existsSync(folderPath)) {
+                folderFiles = fs.readdirSync(folderPath);
+            }
+        } catch (e) {}
+
+        if (folderFiles.length === 0 && fs.existsSync(baseStorageDir)) {
+            try {
+                const allDirs = fs.readdirSync(baseStorageDir, { withFileTypes: true })
+                    .filter(dirent => dirent.isDirectory())
+                    .map(dirent => dirent.name);
+
+                if (emNo) {
+                    const cleanEmNo = String(emNo).replace(/[^a-zA-Z0-9_-]/g, '_');
+                    const matchingDirs = allDirs.filter(d => d.startsWith(`doc_exam_${cleanEmNo}_`));
+                    if (matchingDirs.length > 0) {
+                        // Sort by mtime descending (most recent first)
+                        matchingDirs.sort((a, b) => {
+                            const statA = fs.statSync(path.join(baseStorageDir, a));
+                            const statB = fs.statSync(path.join(baseStorageDir, b));
+                            return statB.mtimeMs - statA.mtimeMs;
+                        });
+
+                        for (const dir of matchingDirs) {
+                            const checkDir = path.join(baseStorageDir, dir);
+                            const fNames = fs.readdirSync(checkDir);
+                            if (fNames.length > 0) {
+                                // If cleanSessionId was numeric (leave_slno), copy files into targetDir for future instant hits
+                                const targetDir = path.join(baseStorageDir, cleanSessionId);
+                                if (!fs.existsSync(targetDir)) {
+                                    fs.mkdirSync(targetDir, { recursive: true });
+                                }
+                                for (const f of fNames) {
+                                    const srcF = path.join(checkDir, f);
+                                    const destF = path.join(targetDir, f);
+                                    if (!fs.existsSync(destF)) {
+                                        fs.copyFileSync(srcF, destF);
+                                    }
+                                }
+                                folderPath = targetDir;
+                                actualSessionId = cleanSessionId;
+                                break;
+                            }
+                        }
+                    }
+                }
+            } catch (fallbackErr) {
+                logger.errorLogger(fallbackErr);
+            }
+        }
+
+        if (!fs.existsSync(folderPath)) {
+            return res.status(200).json({
+                success: 1,
+                data: []
+            });
+        }
+
+        fs.readdir(folderPath, (err, filenames) => {
+            if (err) {
+                logger.errorLogger(err);
+                return res.status(200).json({
+                    success: 0,
+                    message: "Error reading uploaded files",
+                    data: []
+                });
+            }
+
+            const fileList = filenames.map((file) => {
+                const filePath = path.join(folderPath, file);
+                let stat = {};
+                try {
+                    stat = fs.statSync(filePath);
+                } catch (e) {}
+
+                return {
+                    filename: file,
+                    size: stat.size || 0,
+                    createdAt: stat.birthtime || stat.mtime || new Date(),
+                    sessionId: actualSessionId,
+                    url: `/DoctorsProcess/viewDoctorFile/${actualSessionId}/${encodeURIComponent(file)}`
+                };
+            });
+
+            return res.status(200).json({
+                success: 1,
+                data: fileList
+            });
+        });
+    },
+
+    deleteDoctorUploadedFile: (req, res) => {
+        const { sessionId, filename } = req.params;
+        if (!sessionId || !filename) {
+            return res.status(200).json({
+                success: 0,
+                message: "Session ID and Filename required"
+            });
+        }
+        const cleanSessionId = String(sessionId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const cleanFilename = path.basename(filename);
+        const filePath = path.join('D:/DocMeliora/Inteliqo/DoctorLeaveFiles', cleanSessionId, cleanFilename);
+
+        if (fs.existsSync(filePath)) {
+            try {
+                fs.unlinkSync(filePath);
+                return res.status(200).json({
+                    success: 1,
+                    message: "File deleted successfully"
+                });
+            } catch (err) {
+                logger.errorLogger(err);
+                return res.status(200).json({
+                    success: 0,
+                    message: "Failed to delete file"
+                });
+            }
+        } else {
+            return res.status(200).json({
+                success: 0,
+                message: "File not found"
+            });
+        }
+    },
+
+    getDoctorFileView: (req, res) => {
+        const { sessionId, filename } = req.params;
+        const cleanSessionId = String(sessionId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const cleanFilename = path.basename(filename);
+        const baseStorageDir = 'D:/DocMeliora/Inteliqo/DoctorLeaveFiles';
+        const filePath = path.join(baseStorageDir, cleanSessionId, cleanFilename);
+
+        if (fs.existsSync(filePath)) {
+            return res.sendFile(filePath);
+        }
+
+        // Fallback: search across subdirectories in DoctorLeaveFiles
+        try {
+            if (fs.existsSync(baseStorageDir)) {
+                const dirs = fs.readdirSync(baseStorageDir, { withFileTypes: true })
+                    .filter(d => d.isDirectory())
+                    .map(d => d.name);
+
+                for (const d of dirs) {
+                    const candidate = path.join(baseStorageDir, d, cleanFilename);
+                    if (fs.existsSync(candidate)) {
+                        return res.sendFile(candidate);
+                    }
+                }
+            }
+        } catch (searchErr) {
+            logger.errorLogger(searchErr);
+        }
+
+        return res.status(404).send("File not found");
+    },
+
+    downloadDoctorFile: (req, res) => {
+        const { sessionId, filename } = req.params;
+        const cleanSessionId = String(sessionId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const cleanFilename = path.basename(filename);
+        const baseStorageDir = 'D:/DocMeliora/Inteliqo/DoctorLeaveFiles';
+        const filePath = path.join(baseStorageDir, cleanSessionId, cleanFilename);
+
+        if (fs.existsSync(filePath)) {
+            return res.download(filePath, cleanFilename);
+        }
+
+        // Fallback: search across subdirectories in DoctorLeaveFiles
+        try {
+            if (fs.existsSync(baseStorageDir)) {
+                const dirs = fs.readdirSync(baseStorageDir, { withFileTypes: true })
+                    .filter(d => d.isDirectory())
+                    .map(d => d.name);
+
+                for (const d of dirs) {
+                    const candidate = path.join(baseStorageDir, d, cleanFilename);
+                    if (fs.existsSync(candidate)) {
+                        return res.download(candidate, cleanFilename);
+                    }
+                }
+            }
+        } catch (searchErr) {
+            logger.errorLogger(searchErr);
+        }
+
+        return res.status(404).send("File not found");
     },
 }

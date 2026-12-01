@@ -1,13 +1,29 @@
 // @ts-nocheck
 require("dotenv").config();
 require("./upload/punchTableEventCheck")
-
+const http = require("http");
 const express = require("express");
 const fs = require('fs');
 const app = express();
+const socketUtils = require("./middleware/socket");
 
 const cors = require("cors");
 app.use(cors())
+
+
+
+
+const server = http.createServer(app);
+const io = socketUtils.WSIO(server);
+socketUtils.connection(io);
+
+
+
+const socketIOMiddlewre = (req, res, next) => {    
+  req.io = io;
+  next();
+};
+
 
 const { infoLogger } = require('./logger/logger')
 
@@ -155,6 +171,7 @@ const Training_additional_entry = require('./api/Training_additional_entry/Train
 const DoctorsProcess = require("./api/DoctorsProcess/doctor.router")
 
 const cronjob = require("./cron-jobs/cron.router");
+
 
 app.use(express.json({ limit: '50mb' }));
 app.use((req, res, next) => {
@@ -338,17 +355,20 @@ app.use("/api/manualRequest", ManualrequestUpload)
 app.use("/api/OffRequest", OffRquest)
 app.use("/api/TrainingSubType", TrainingSubType)
 app.use("/api/Training_additional_entry", Training_additional_entry)
-app.use("/api/DoctorsProcess", DoctorsProcess)
+app.use("/api/DoctorsProcess",socketIOMiddlewre, DoctorsProcess)
 app.use("/api/cronjob", cronjob);
 
 
 
 // ------ Database Connection --------
 
-app.listen(process.env.APP_PORT, () =>
-    console.log(`Server Up and Running ${process.env.APP_PORT}`),
-    infoLogger(`Server Up and Running ${process.env.APP_PORT}`)
-);
+// app.listen(process.env.APP_PORT, () =>
+//     console.log(`Server Up and Running ${process.env.APP_PORT}`),
+//     infoLogger(`Server Up and Running ${process.env.APP_PORT}`)
+// );
 
 
-
+server.listen(process.env.APP_PORT, '0.0.0.0', () => {
+    console.log(`Server Up and Running ${process.env.APP_PORT}`);
+    infoLogger(`Server Up and Running ${process.env.APP_PORT}`);
+});

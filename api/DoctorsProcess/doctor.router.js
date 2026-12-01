@@ -64,7 +64,12 @@ const {
     CancelpunchMastLeave,
     getDoctorLeaveReport,
     getDoctorCoffReport,
-    getDoctorAccademicReport
+    getDoctorAccademicReport,
+    uploadDoctorFiles,
+    getDoctorUploadedFiles,
+    deleteDoctorUploadedFile,
+    getDoctorFileView,
+    downloadDoctorFile
 } = require("./doctorController");
 
 
@@ -147,5 +152,12 @@ router.patch("/hodLeavereq/approve", checkToken, hodLeaveReqApproveStatus)
 router.patch("/hodLeavereq/reject", checkToken, hodLeaveReqrejectStatus)
 router.patch("/dmsLeavereq/approve", checkToken, dmsLeaveReqApproveStatus)
 router.patch("/dmsLeavereq/reject", checkToken, dmsLeaveReqRejectStatus)
+
+// QR code file upload endpoints (no checkToken to allow mobile uploads upon scanning QR code)
+router.post("/uploadDoctorFiles", uploadDoctorFiles)
+router.get("/getDoctorUploadedFiles/:sessionId", getDoctorUploadedFiles)
+router.delete("/deleteDoctorUploadedFile/:sessionId/:filename", deleteDoctorUploadedFile)
+router.get("/viewDoctorFile/:sessionId/:filename", getDoctorFileView)
+router.get("/downloadDoctorFile/:sessionId/:filename", downloadDoctorFile)
 
 module.exports = router;

@@ -9,11 +9,9 @@ const { createotRequest, getOtByID, getOtBySlno, updateotRequest, getIncharge, g
 
 router.post("/", checkToken, createotRequest);
 router.patch("/", checkToken, updateotRequest);
-
 router.post("/othr", checkToken, getHr)
 router.post("/get/otcalc", checkToken, getOTforCalculation)
 router.post("/leavecalculated/insert", checkToken, insertLeaveCalculated)
-
 router.patch("/inchargeapprove", checkToken, inchargeApprove);
 router.patch("/hodapprove", checkToken, hodApprove);
 router.patch("/hrapprove", checkToken, hrApprove);
@@ -28,13 +26,9 @@ router.get("/hod/list/:id", checkToken, gethodBySlno)
 router.get("/hr/list/:id", checkToken, gethrBySlno)
 router.get("/ceo/list/:id", checkToken, getceoBySlno)
 router.delete("/delete/:id", checkToken, inactiveOTRequest);
-
-
-//
 router.post("/otincharge", checkToken, getIncharge)
 router.post("/othod", checkToken, getHod)
 router.get("/otceo/data", checkToken, getceo);
-
 router.post("/punchdatabydate", checkToken, getPunchByDate)
 router.get("/details/:id", checkToken, getOTDetails)
 router.post("/shiftdata", checkToken, getEmpShiftDetails)

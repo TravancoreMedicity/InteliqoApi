@@ -1445,9 +1445,11 @@ where date(duty_day)=curdate() and (duty_desc='P' or nmc_punch_status='P') and d
                         hod_required_status,
                         dms_required_status,
                         ms_required_status,
-                        leavetype
+                        leavetype,
+                        file_session_id,
+                        filenameattached
                     )
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
             [
                 data.em_id,
                 data.em_no,
@@ -1462,7 +1464,9 @@ where date(duty_day)=curdate() and (duty_desc='P' or nmc_punch_status='P') and d
                 1,
                 1,
                 1,
-                data.leavetype
+                data.leavetype,
+                data.file_session_id,
+                data.filenameattached
             ],
             (error, results, feilds) => {
                 if (error) {
@@ -2268,6 +2272,7 @@ INNER JOIN hrm_dept_section AS hds
                 dalr.lv_cancel_status,
                 dalr.lv_cancel_cmnt,
                 dalr.lv_cancel_date,
+                dalr.lv_cancel_emid,
                 dalr.hod_required_status,
                 dalr.hod_approval_status,
                 dalr.hod_approval_comment,
