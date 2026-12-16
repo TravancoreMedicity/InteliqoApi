@@ -12,7 +12,7 @@ const {
     insertSickLeave, updateCommonUpdateSlno, getLeavecountbyDate, getYearlyLeaveCount,
     getYearlyCasualLeaveCount, getYearlySickLeaveCount, getYearlyEarnLeaveCount,
     updatePreviousLeave, insertPreviousearnLeave, insertPreviouscasualleave,
-    updatecarryforwardEl, updatecarryforwardCl, updatecarryforwardSl,getCommonLeaveDataCurrentYear
+    updatecarryforwardEl, updatecarryforwardCl, updatecarryforwardSl, getCommonLeaveDataCurrentYear
 } = require('../yearleaveprocess/yearllraveprocess.service');
 const logger = require('../../logger/logger');
 module.exports = {
@@ -464,11 +464,18 @@ module.exports = {
         });
     },
     allowableCasualLeave: (req, res) => {
-        const id = req.params.id;
-        allowableCasualLeave(id, (err, results) => {
+        const body = req.body;
+        const emNo = typeof body === 'object' && body !== null ? body.em_no : body;
+        if (!emNo) {
+            return res.status(200).json({
+                success: 2,
+                message: "Employee Number is Required"
+            });
+        }
+        allowableCasualLeave(body, (err, results) => {
             if (err) {
                 logger.errorLogger(err)
-                return res.status(400).json({
+                return res.status(200).json({
                     success: 0,
                     message: err
                 });
@@ -488,11 +495,18 @@ module.exports = {
         });
     },
     allowableholiday: (req, res) => {
-        const id = req.params.id;
-        allowableholiday(id, (err, results) => {
+        const body = req.body;
+        const emNo = typeof body === 'object' && body !== null ? (body.em_no ?? body.em_id) : body;
+        if (!emNo) {
+            return res.status(200).json({
+                success: 2,
+                message: "Employee Number is Required"
+            });
+        }
+        allowableholiday(body, (err, results) => {
             if (err) {
                 logger.errorLogger(err)
-                return res.status(400).json({
+                return res.status(200).json({
                     success: 0,
                     message: err
                 });
@@ -538,9 +552,16 @@ module.exports = {
         });
     },
     allowableearnleave: (req, res) => {
-        const id = req.params.id;
-        allowableearnleave(id, (err, results) => {
-    
+        const body = req.body;
+        const emNo = typeof body === 'object' && body !== null ? (body.em_no ?? body.em_id) : body;
+        if (!emNo) {
+            return res.status(200).json({
+                success: 2,
+                message: "Employee Number is Required"
+            });
+        }
+        allowableearnleave(body, (err, results) => {
+
             if (err) {
                 logger.errorLogger(err)
                 return res.status(200).json({
@@ -563,8 +584,15 @@ module.exports = {
         });
     },
     allowableconleave: (req, res) => {
-        const id = req.params.id;
-        allowableconleave(id, (err, results) => {
+        const body = req.body;
+        const emNo = typeof body === 'object' && body !== null ? (body.em_no ?? body.em_id) : body;
+        if (!emNo) {
+            return res.status(200).json({
+                success: 2,
+                message: "Employee Number is Required"
+            });
+        }
+        allowableconleave(body, (err, results) => {
             if (err) {
                 logger.errorLogger(err)
                 return res.status(200).json({

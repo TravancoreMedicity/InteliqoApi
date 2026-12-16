@@ -69,7 +69,9 @@ const {
     getDoctorUploadedFiles,
     deleteDoctorUploadedFile,
     getDoctorFileView,
-    downloadDoctorFile
+    downloadDoctorFile,
+    createRemark,
+    getOpdRemarksByDate
 } = require("./doctorController");
 
 
@@ -98,6 +100,8 @@ router.get("/nmcpunchDoctor", checkToken, nmcPunchedDoctorList)
 router.get("/todayPrsent", checkToken, gettodayPresentDoctor)
 
 router.post("/bydate/dutyplan", checkToken, getDutyplanByDate)
+router.post("/insert/opdremarks", checkToken, createRemark)
+router.post("/bydate/opdremarks", checkToken, getOpdRemarksByDate)
 
 //employee rights to doctor departments
 router.post("/insert/rights", checkToken, createRights)

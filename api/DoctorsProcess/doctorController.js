@@ -109,7 +109,9 @@ const {
     CancelpunchMastLeave,
     getDoctorLeaveReport,
     getDoctorCoffReport,
-    getDoctorAccademicReport
+    getDoctorAccademicReport,
+    createRemark,
+    getOpdRemarksByDate
 } = require("./doctorService");
 
 module.exports = {
@@ -1951,5 +1953,78 @@ module.exports = {
         }
 
         return res.status(404).send("File not found");
+    },
+
+    createRemark: (req, res) => {
+        const body = req.body;
+        if (!Array.isArray(body) || body.length === 0) {
+            return res.status(200).json({
+                success: 0,
+                message: "No Remark Data Found"
+            });
+        }
+
+        const remarkValues = body.map((value) => [
+            value.em_no ?? value.doctor_emno ?? null,
+            value.em_id ?? value.emp_id ?? value.doctor_emid ?? null,
+            value.duty_date ?? value.doctor_dutyday ?? null,
+            value.shift_id ?? value.duty_shift ?? null,
+            value.remarks ?? value.duty_remark ?? '',
+            value.create_user ?? null,
+            value.update_user ?? value.create_user ?? null
+        ]);
+
+        createRemark(remarkValues, (err, results) => {
+            if (err) {
+                logger.errorLogger(err);
+                return res.status(200).json({
+                    success: 0,
+                    message: err.sqlMessage || err.message || err
+                });
+            }
+            if (!results) {
+                return res.status(200).json({
+                    success: 0,
+                    message: "Failed to Save OPD Remarks"
+                });
+            }
+            return res.status(200).json({
+                success: 1,
+                message: "OPD Remarks Submitted Successfully"
+            });
+        });
+    },
+
+    getOpdRemarksByDate: (req, res) => {
+        const body = req.body;
+        if (!body || !body.duty_date) {
+            return res.status(200).json({
+                success: 0,
+                message: "Duty Date is required",
+                data: []
+            });
+        }
+
+        getOpdRemarksByDate(body, (err, results) => {
+            if (err) {
+                logger.errorLogger(err);
+                return res.status(200).json({
+                    success: 0,
+                    message: err.sqlMessage || err.message || err,
+                    data: []
+                });
+            }
+            if (!results || results.length === 0) {
+                return res.status(200).json({
+                    success: 2,
+                    message: "No Remarks Found",
+                    data: []
+                });
+            }
+            return res.status(200).json({
+                success: 1,
+                data: results
+            });
+        });
     },
 }
