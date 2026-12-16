@@ -438,16 +438,18 @@ module.exports = {
                 em_no,
                 em_id,
                 cl_lv_year,
-                MONTHNAME(cl_lv_mnth)cl_lv_mnth,
+                MONTHNAME(cl_lv_mnth) as cl_lv_mnth,
                 cl_bal_leave,
                 hl_lv_tkn_status,
                 cl_lv_taken,
                 special_remark
             From hrm_leave_cl
             where cl_lv_credit=1 and em_no = ? and cl_lv_taken < 1
-            and year(cl_lv_mnth) = year(curdate()) and cl_lv_active=0`,
+            and year(cl_lv_mnth) = ? and cl_lv_active=0`,
             [
-                data
+                data.em_no,
+                data.leaveYear
+
             ],
             (error, results, feilds) => {
                 if (error) {
@@ -471,9 +473,10 @@ module.exports = {
             FROM hrm_leave_holiday
             left join hrm_yearly_holiday_list on hrm_yearly_holiday_list.hld_slno=hrm_leave_holiday.hd_slno
             where  em_no= ? and  hl_lv_active = 0 and hl_lv_taken < 1
-            and year( hl_lv_year ) = year(curdate())`,
+            and year( hl_lv_year ) = `,
             [
-                data
+                data.em_no,
+                data.leaveYear
             ],
             (error, results, feilds) => {
                 if (error) {
@@ -523,12 +526,13 @@ module.exports = {
             AND em_no = ?
             AND ernlv_taken < 1
             AND earn_lv_active=0
-            AND credit_year = year(curdate())`,
+            AND credit_year = ?`,
             [
-                data
+                data.em_no,
+                data.leaveYear
             ],
             (error, results, feilds) => {
-                             
+
                 if (error) {
                     return callBack(error);
                 }
@@ -549,9 +553,10 @@ module.exports = {
             FROM hrm_leave_common 
             LEFT JOIN hrm_leave_type ON hrm_leave_type.lvetype_slno = hrm_leave_common.llvetype_slno
             WHERE em_no  = ?
-            AND year(cmn_lv_year) = year(curdate()) and cmn_status=0`,
+            AND year(cmn_lv_year) = ? and cmn_status=0`,
             [
-                data
+                data.em_no,
+                data.leaveYear
             ],
             (error, results, feilds) => {
                 if (error) {

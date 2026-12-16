@@ -2308,4 +2308,73 @@ INNER JOIN hrm_dept_section AS hds
             }
         );
     },
+    createRemark: (data, callBack) => {
+        pool.query(
+            `INSERT INTO 
+            doctor_opd_remarks
+            (
+            doctor_emno,
+            doctor_emid,
+            doctor_dutyday,
+            duty_shift,
+            duty_remark,
+            create_user,
+            update_user
+            )
+            VALUES ?`,
+            [
+                Array.isArray(data) ? data : data.doctor_emno
+            ],
+            (error, results, feilds) => {
+                if (error) {
+                    return callBack(error);
+                }
+                return callBack(null, results);
+            }
+        );
+    },
+    getOpdRemarksByDate: (data, callBack) => {
+        const hasEmpFilter = Array.isArray(data.empData) && data.empData.length > 0;
+        const sql = `SELECT
+                MAX(doctor_opd_remarks.doctor_emno) AS doctor_emno,
+                doctor_opd_remarks.doctor_emid,
+                DATE(doctor_opd_remarks.doctor_dutyday) AS doctor_dutyday,
+                MAX(doctor_opd_remarks.duty_shift) AS duty_shift,
+                SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(doctor_opd_remarks.duty_remark, '') SEPARATOR '|||'), '|||', -1) AS duty_remark,
+                MAX(doctor_opd_remarks.create_user) AS create_user,
+                MAX(doctor_opd_remarks.update_user) AS update_user,
+                MAX(hrm_emp_master.em_name) AS em_name,
+                MAX(hrm_salutation.sal_name) AS sal_name,
+                MAX(hrm_department.dept_name) AS dept_name,
+                MAX(hrm_dept_section.sect_name) AS sect_name,
+                MAX(hrm_shift_mast.shft_desc) AS shiftName,
+                MAX(doctor_duty.duty_name) AS dutyName
+            FROM doctor_opd_remarks
+            LEFT JOIN hrm_emp_master
+                ON hrm_emp_master.em_id = doctor_opd_remarks.doctor_emid
+            LEFT JOIN hrm_salutation
+                ON hrm_salutation.sa_code = hrm_emp_master.em_salutation
+            LEFT JOIN hrm_department
+                ON hrm_department.dept_id = hrm_emp_master.em_department
+            LEFT JOIN hrm_dept_section
+                ON hrm_dept_section.sect_id = hrm_emp_master.em_dept_section
+            LEFT JOIN hrm_shift_mast
+                ON hrm_shift_mast.shft_slno = doctor_opd_remarks.duty_shift
+            LEFT JOIN doctor_dutyplan
+                ON doctor_dutyplan.emp_id = doctor_opd_remarks.doctor_emid
+                AND DATE(doctor_dutyplan.duty_day) = DATE(doctor_opd_remarks.doctor_dutyday)
+            LEFT JOIN doctor_duty
+                ON doctor_duty.dutyslno = doctor_dutyplan.doctor_dutyslno
+            WHERE DATE(doctor_opd_remarks.doctor_dutyday) = ?${hasEmpFilter ? ' AND doctor_opd_remarks.doctor_emid IN (?)' : ''}
+            GROUP BY doctor_opd_remarks.doctor_emid, DATE(doctor_opd_remarks.doctor_dutyday)
+            ORDER BY dept_name ASC, em_name ASC`;
+        const params = hasEmpFilter ? [data.duty_date, data.empData] : [data.duty_date];
+
+        pool.query(sql, params, (error, results, feilds) => {
+            if (error) {
+                return callBack(error);
+            }
+            return callBack(null, results);
+        });
+    },
 }

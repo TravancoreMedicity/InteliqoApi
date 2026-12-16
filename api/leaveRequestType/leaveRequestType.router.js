@@ -9,7 +9,7 @@ router.delete("/", checkToken, inactiveLRequestType);
 router.get("/", checkToken, getLRequestType);
 router.get("/select", checkToken, getSelectLRequestType);
 router.get("/:id", checkToken, getLRequestTypeByID);
-router.get("/leavesetdata/:id", checkToken, emplv_list);
+router.post("/leavesetdata", checkToken, emplv_list);
 router.get("/empCommonLeave/:no", checkToken, employeeCommonLveType);
 
 module.exports = router;

@@ -195,8 +195,15 @@ module.exports = {
     },
     emplv_list: (req, res) => {
 
-        const id = req.params.id;
-        emplv_list(id, (err, results) => {
+        const body = req.body;
+        const emId = typeof body === 'object' && body !== null ? (body.em_id ?? body.emId ?? body.id) : body;
+        if (!emId) {
+            return res.status(200).json({
+                success: 0,
+                message: "Employee ID is Required"
+            });
+        }
+        emplv_list(body, (err, results) => {
             if (err) {
                 logger.errorLogger(err)
                 return res.status(200).json({
