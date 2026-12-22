@@ -42,16 +42,21 @@ module.exports = {
         )
     },
     getEmpWiseReport: (data, callBack) => {
+        const emId = data.em_id ?? data.emp_id;
+        const hasEmId = emId !== undefined && emId !== null && emId !== '' && Number(emId) !== 0;
+        const filterClause = hasEmId ? 'AND hrm_emp_master.em_id = ?' : 'AND emp_code = ?';
+        const filterValue = hasEmId ? emId : data.empno;
         pool.query(
             `SELECT 
             emp_code,
+            hrm_emp_master.em_id,
             punch_time
         FROM punch_data
         left join hrm_emp_master on hrm_emp_master.em_no=punch_data.emp_code
         WHERE hrm_emp_master.em_status = 1 and  punch_time 
-        BETWEEN ?  AND ? AND emp_code = ?`,
+        BETWEEN ?  AND ? ${filterClause}`,
             [
-                data.fromdate, data.todate, data.empno
+                data.fromdate, data.todate, filterValue
             ],
             (error, results, feilds) => {
                 if (error) {
@@ -62,9 +67,14 @@ module.exports = {
         )
     },
     getEmpWisePunchReport: (data, callBack) => {
+        const emId = data.em_id ?? data.emp_id;
+        const hasEmId = emId !== undefined && emId !== null && emId !== '' && Number(emId) !== 0;
+        const filterClause = hasEmId ? 'AND punch_master.emp_id = ?' : 'AND punch_master.em_no = ?';
+        const filterValue = hasEmId ? emId : data.empno;
         pool.query(
             ` SELECT 
             punch_slno,
+            punch_master.emp_id,
             punch_master.em_no,
             hrm_emp_master.em_id,
             shift_in,
@@ -80,15 +90,15 @@ module.exports = {
             shft_cross_day,
             leave_status
             FROM punch_master
-			left join hrm_emp_master on hrm_emp_master.em_no=punch_master.em_no
+			left join hrm_emp_master on hrm_emp_master.em_id=punch_master.emp_id
             left join hrm_department on hrm_department.dept_id=hrm_emp_master.em_department
             left join hrm_dept_section on hrm_dept_section.sect_id=hrm_emp_master.em_dept_section
             left join hrm_shift_mast on hrm_shift_mast.shft_slno=punch_master.shift_id
             WHERE  hrm_emp_master.em_status = 1 and duty_day 
             BETWEEN ?  AND ?
-            AND punch_master.em_no = ?`,
+            ${filterClause}`,
             [
-                data.fromdate, data.todate, data.empno
+                data.fromdate, data.todate, filterValue
             ],
             (error, results, feilds) => {
                 if (error) {
@@ -102,6 +112,7 @@ module.exports = {
         pool.query(
             ` SELECT 
             emp_code,
+            hrm_emp_master.em_id,
             punch_time
         FROM punch_data
         left join hrm_emp_master on hrm_emp_master.em_no=punch_data.emp_code
@@ -123,6 +134,8 @@ module.exports = {
     getpunchReportmasterdep: (data, callBack) => {
         pool.query(
             ` SELECT 
+            punch_master.emp_id,
+            hrm_emp_master.em_id,
             punch_master.em_no,
             shift_in,
             shift_out,
@@ -134,7 +147,7 @@ module.exports = {
             shft_desc,
             shft_cross_day
             FROM punch_master
-			left join hrm_emp_master on hrm_emp_master.em_no=punch_master.em_no
+			left join hrm_emp_master on hrm_emp_master.em_id=punch_master.emp_id
             left join hrm_department on hrm_department.dept_id=hrm_emp_master.em_department
             left join hrm_dept_section on hrm_dept_section.sect_id=hrm_emp_master.em_dept_section
 			left join hrm_shift_mast on hrm_shift_mast.shft_slno=punch_master.shift_id
