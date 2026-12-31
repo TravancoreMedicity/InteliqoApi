@@ -1438,7 +1438,7 @@ module.exports = {
             AND YEAR(one_hour_duty_day) =  YEAR(?) -- Replace with the desired year
              AND cancel_status != 1 
               AND incharge_approval_status!=2
-             AND hod_req_status!=2
+             AND hod_approval_status!=2
              AND hr_approval_status!=2
         GROUP BY YEAR(one_hour_duty_day)`,
             [
